@@ -162,7 +162,7 @@ El archivo comprimido tiene extensión `.tbos` (por *The Big O's*) y se arma en 
 | Método y ruta | Entrada | Salida |
 | --- | --- | --- |
 | `POST /api/hencode` | JSON `{ "text": "..." }` | JSON con bits, códigos, frecuencias, árbol, estadísticas y el `.tbos` en base64. |
-| `POST /api/hdecode` | `multipart/form-data` con el archivo `.tbos` en el campo `file` | JSON `{ "text": "..." }` |
+| `POST /api/hdecode` | `multipart/form-data` con el archivo `.tbos` en el campo `file` | JSON con el texto, frecuencias, códigos, árbol y `total_bits`. |
 | `GET /api/gutenberg/search?q=...` | Título o autor | JSON `{ "count", "results": [{ "id", "title", "authors", "downloads" }] }` |
 | `GET /api/gutenberg/book/{id}` | Id del libro | **Texto plano** del libro, sin la cabecera ni la licencia de Project Gutenberg. |
 
@@ -203,8 +203,21 @@ Respuesta:
 
 ```bash
 curl -F "file=@comprimido.tbos" http://localhost:8000/api/hdecode
-# {"text":"abracadabra"}
 ```
+
+Respuesta:
+
+```json
+{
+  "text": "abracadabra",
+  "frequencies": { "a": 5, "b": 2, "r": 2, "c": 1, "d": 1 },
+  "codes": { "a": "0", "c": "100", "d": "101", "b": "110", "r": "111" },
+  "tree": { "frequency": 11, "left": { "char": "a", "frequency": 5 }, "right": { "...": "..." } },
+  "total_bits": 23
+}
+```
+
+- `frequencies` y `total_bits` salen del encabezado del `.tbos`; `codes` y `tree` se reconstruyen a partir de las frecuencias (el árbol es determinista, así que son los mismos que devolvió `/api/hencode`).
 
 Errores:
 
@@ -242,7 +255,12 @@ Después compara el texto decodificado con el original y muestra el resultado en
    - **Resultados:** tamaño original contra tamaño codificado, porcentaje de ahorro y cuánto ocupa el encabezado del `.tbos`.
 4. Pestaña **Árbol y códigos**:
    - **Árbol de Huffman** dibujado en SVG: rama izquierda = 0, rama derecha = 1, nodos internos y hojas con su carácter y frecuencia. Los caracteres invisibles se muestran con símbolos (`␣` espacio, `↵` salto de línea, `⇥` tabulador). Con más de 500 hojas se muestra un aviso en lugar del dibujo.
+   - **Zoom del árbol:** por defecto el árbol se ajusta al ancho disponible. Con los botones **−** y **+** se aleja o acerca (de 15 % a 150 %), **Ajustar** vuelve a encajarlo en el ancho y **100 %** lo muestra a tamaño real.
    - **Tabla de frecuencias y códigos:** carácter, Unicode, frecuencia, porcentaje, código, largo del código y bits totales, de mayor a menor frecuencia.
+
+#### Descomprimir un `.tbos`
+
+Con el botón **Descomprimir .tbos** se puede abrir un archivo comprimido antes (máx. 4 MB). La página revisa la firma `TBOS`, lo envía a `POST /api/hdecode` y muestra el texto recuperado en la vista *Normal* del editor, junto con sus resultados, las descargas, el árbol de Huffman y la tabla de códigos, igual que tras comprimir.
 
 ### Limitaciones
 
@@ -292,7 +310,8 @@ view-sorts-web/
 │       ├── resultados.js     # Estadísticas y comparación de tamaños
 │       ├── arbol.js          # Árbol de Huffman en SVG
 │       ├── tabla.js          # Tabla de frecuencias y códigos
-│       └── descargas.js      # Descargar .tbos y .txt decodificado
+│       ├── descargas.js      # Descargar .tbos y .txt decodificado
+│       └── descomprimir.js   # Abrir un .tbos y mostrar el texto descomprimido
 ├── requirements.txt
 └── vercel.json
 ```

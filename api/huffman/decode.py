@@ -1,12 +1,12 @@
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
-from .huffman import build_tree
+from .huffman import build_codes, build_tree, tree_to_dict
 from .tbos import read_tbos
 
 router = APIRouter()
 
 EXTENSION = ".tbos"
-MAX_BYTES = 4 * 1024 * 1024  # 5 MB
+MAX_BYTES = 4 * 1024 * 1024  # 4 MB
 
 
 def decode(bits: str, frequencies: dict[str, int]) -> dict:
@@ -40,16 +40,26 @@ def decode(bits: str, frequencies: dict[str, int]) -> dict:
 
 @router.post("/api/hdecode")
 async def hdecode(file: UploadFile = File(...)):
-    """Recibe un archivo .tbos (multipart/form-data, campo "file") y devuelve el texto."""
+    """Recibe un archivo .tbos (multipart/form-data, campo "file") y devuelve el texto,
+    junto con las frecuencias, los códigos y el árbol para que el front los dibuje."""
     if not (file.filename or "").lower().endswith(EXTENSION):
         raise HTTPException(status_code=400, detail=f"El archivo debe tener extensión {EXTENSION}")
 
     data = await file.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
-        raise HTTPException(status_code=413, detail="El archivo es demasiado grande (máx. 5 MB)")
+        raise HTTPException(status_code=413, detail="El archivo es demasiado grande (máx. 4 MB)")
 
     try:
-        frequencies, _total_bits, bits = read_tbos(data)
-        return decode(bits, frequencies)
+        frequencies, total_bits, bits = read_tbos(data)
+        result = decode(bits, frequencies)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+    root = build_tree(frequencies)
+    return {
+        **result,
+        "frequencies": frequencies,
+        "codes": build_codes(root),
+        "tree": tree_to_dict(root),
+        "total_bits": total_bits,
+    }

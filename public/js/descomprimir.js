@@ -2,7 +2,7 @@
   'use strict';
  
   const $ = id => document.getElementById(id);
-  const MAX_BYTES = 15 * 1024 * 1024;     
+  const MAX_BYTES = 4 * 1024 * 1024;   // mismo límite que /api/hdecode
   const FIRMA = [0x54, 0x42, 0x4f, 0x53];   
  
   let ocupado = false;
@@ -23,7 +23,7 @@
   async function descomprimir(archivo) {
     if (!archivo || ocupado) return;
     if (!/\.tbos$/i.test(archivo.name)) return mensaje('Selecciona un archivo .tbos.', true);
-    if (archivo.size > MAX_BYTES) return mensaje('El archivo supera 15 MB.', true);
+    if (archivo.size > MAX_BYTES) return mensaje('El archivo supera 4 MB.', true);
     if (!window.hzApi) return mensaje('La conexión con el servidor no está lista.', true);
     if (window.hzEstado?.ocupado) return mensaje('Espera a que termine la compresión.', true);
  
@@ -32,7 +32,8 @@
       const bytes = new Uint8Array(await archivo.arrayBuffer());
       const datos = datosDelTbos(bytes);
       mensaje('Descomprimiendo…');
-      const texto = await window.hzApi.descomprimir(bytes);
+      const r = await window.hzApi.abrirTbos(bytes);
+      const texto = r.texto;
       if (!texto) throw new Error('El servidor devolvió un texto vacío.');
  
       const resultado = {
@@ -41,10 +42,12 @@
         tbos: bytes,                                   
         bytes: datos,                                  
         texto,                                       
-        n: [...texto].length,
+        n: r.n,
         bytesOriginal: new TextEncoder().encode(texto).length,
         bytesTbos: bytes.length,
-        bitsTotales: datos.length * 8,                 // por bytes completos (el .tbos no trae los bits exactos)
+        bitsTotales: r.bitsTotales,                    // bits exactos, sin el relleno del último byte
+        simbolos: r.simbolos,                          // para la tabla de códigos
+        arbol: r.arbol,                                // para el árbol de Huffman
       };
       document.dispatchEvent(new CustomEvent('huffman:resultado', { detail: resultado }));
  
