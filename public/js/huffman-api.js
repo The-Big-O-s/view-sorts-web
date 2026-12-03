@@ -161,6 +161,29 @@
     };
   }
 
+  // Formato de /api/hdecode: texto + frecuencias, códigos, árbol y bits exactos
+  function adaptarHdecode(r) {
+    const frec = r?.frequencies;
+    const codigos = r?.codes;
+    const chars = esObjeto(frec) ? Object.keys(frec) : [];
+    const valido =
+      typeof r?.text === 'string' &&
+      chars.length > 0 &&
+      esObjeto(codigos) &&
+      chars.every((ch) => esNumero(frec[ch]) && typeof codigos[ch] === 'string') &&
+      esObjeto(r.tree) &&
+      esNumero(r.total_bits);
+    if (!valido) throw inesperada();
+
+    return {
+      texto: r.text,
+      n: chars.reduce((suma, ch) => suma + frec[ch], 0),
+      bitsTotales: r.total_bits,
+      simbolos: chars.map((ch) => ({ ch, freq: frec[ch], codigo: codigos[ch] })),
+      arbol: r.tree,
+    };
+  }
+
   function adaptarCompresion(r, texto) {
     if (r?.tbos?.content_base64 !== undefined) return adaptarHencode(r, texto);
     if (r?.stats && typeof r.encoded === 'string') return adaptarStats(r);
@@ -210,5 +233,10 @@
     return r.text;
   }
 
-  window.hzApi = { comprimir, descomprimir, buscarLibros, obtenerLibro, RUTAS };
+  // Abre un .tbos completo: texto, tabla de códigos y árbol
+  async function abrirTbos(tbos) {
+    return adaptarHdecode(await pedirArchivo(RUTAS.descomprimir, tbos));
+  }
+
+  window.hzApi = { comprimir, descomprimir, abrirTbos, buscarLibros, obtenerLibro, RUTAS };
 })();
